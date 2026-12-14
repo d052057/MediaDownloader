@@ -4,3 +4,7 @@ ffprobe
 ffmpeg.exe
 ffplay.exe
 ffprobe.exe
+ytdlp.txt
+failed_ids.txt
+__pycache__
+cookies.txt
