@@ -1,12 +1,13 @@
-import math
+import glob
+import importlib.util
 import os
 import queue
-import re
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 import tkinter as tk
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import messagebox, scrolledtext, ttk
 
 # Windows: stop a console window from flashing up for each yt-dlp/FFmpeg call
 if os.name == "nt":
@@ -18,7 +19,7 @@ if os.name == "nt":
 
 import config
 from downloader import download_items, fetch_items, load_failed_items
-from trim_video import MEDIA_EXTENSIONS, find_ffmpeg, trim_video
+import plugin_api  # noqa: F401  (bundled for the plugins)
 from updater import run_updates
 from url_parser import parse_source_url
 
@@ -99,58 +100,21 @@ def start_retry():
     run_task(lambda: download_items(items, "Retry", is_retry=True, **chosen))
 
 
-def clock(seconds):
-    return f"{seconds // 3600:02}:{seconds % 3600 // 60:02}:{seconds % 60:02}"
-
-
-def update_times(_=None):
-    start_label.config(text=f"Start: {clock(int(start.get()))}")
-    end_label.config(text=f"Stop: {clock(int(end.get()))}")
-
-
-def pick_file():
-    patterns = " ".join("*" + e for e in MEDIA_EXTENSIONS)
-    path = filedialog.askopenfilename(
-        initialdir=config.STORAGE_DIR,
-        filetypes=[("Video files", patterns), ("All files", "*.*")])
-    ffmpeg = find_ffmpeg()
-    if not path:
-        return
-    if not ffmpeg:
-        messagebox.showerror("Error", "FFmpeg not found.")
-        return
-    info = subprocess.run([ffmpeg, "-hide_banner", "-i", path], capture_output=True,
-                          text=True, encoding="utf-8", errors="replace").stderr
-    match = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", info)
-    if not match:
-        messagebox.showerror("Error", "Could not read the video length.")
-        return
-    h, m, s = match.groups()
-    length = math.ceil(int(h) * 3600 + int(m) * 60 + float(s))
-    source.set(path)
-    start.config(to=length)
-    end.config(to=length)
-    start.set(0)
-    end.set(length)
-    update_times()
-
-
-def start_trim():
-    path, first, last, precise = source.get(), int(start.get()), int(end.get()), exact.get()
-    if not path or last <= first:
-        messagebox.showwarning("Trim", "Choose a video, with stop later than start.")
-        return
-    run_task(lambda: print(f"Saved: {trim_video(path, first, last, precise)}"))
-
-
-def make_slider(parent):
-    label = ttk.Label(parent)
-    label.pack()
-    scale = tk.Scale(parent, from_=0, to=1, orient="horizontal", showvalue=False,
-                     command=update_times)
-    scale.pack(fill="x", padx=10)
-    scale.bind("<Button-1>", lambda e: scale.focus_set())
-    return label, scale
+def load_plugins():
+    """Add one tab for every .py file in the plugins folder."""
+    folder = os.path.join(config.BASE_DIR, "plugins")
+    app = SimpleNamespace(run=run_task, button=action_button)
+    for path in sorted(glob.glob(os.path.join(glob.escape(folder), "*.py"))):
+        name = os.path.basename(path)[:-3]
+        tab = ttk.Frame(tabs, padding=8)
+        try:
+            spec = importlib.util.spec_from_file_location("plugin_" + name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.build(tab, app)
+            tabs.add(tab, text=module.TITLE)
+        except Exception as e:
+            print(f"Plugin {name} failed to load: {e}")
 
 
 root = tk.Tk()
@@ -159,13 +123,12 @@ os.makedirs(config.STORAGE_DIR, exist_ok=True)
 
 tabs = ttk.Notebook(root)
 tabs.pack(fill="x", padx=8, pady=8)
-download_tab, trim_tab, update_tab = (ttk.Frame(tabs, padding=8) for _ in range(3))
+download_tab, update_tab = (ttk.Frame(tabs, padding=8) for _ in range(2))
 tabs.add(download_tab, text="Download")
-tabs.add(trim_tab, text="Trim")
 tabs.add(update_tab, text="Update")
 
-url, source = tk.StringVar(), tk.StringVar()
-subs, exact = tk.BooleanVar(), tk.BooleanVar()
+url = tk.StringVar()
+subs = tk.BooleanVar()
 mode = tk.StringVar(value="Video + audio")
 audio = tk.StringVar(value="mp3")
 
@@ -180,19 +143,12 @@ ttk.Checkbutton(download_tab, text="Download subtitles", variable=subs).pack(pad
 action_button(download_tab, "Download", start_download)
 action_button(download_tab, "Retry failed", start_retry)
 
-action_button(trim_tab, "Choose video...", pick_file)
-ttk.Label(trim_tab, textvariable=source, wraplength=520).pack()
-start_label, start = make_slider(trim_tab)
-end_label, end = make_slider(trim_tab)
-ttk.Checkbutton(trim_tab, text="Frame-accurate (slower)", variable=exact).pack()
-action_button(trim_tab, "Trim", start_trim)
-
 action_button(update_tab, "Update yt-dlp and FFmpeg", lambda: run_task(run_updates))
 
 log = scrolledtext.ScrolledText(root, height=14, width=80)
 log.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
 sys.stdout = sys.stderr = LogWriter()
-update_times()
+load_plugins()
 poll()
 root.mainloop()
