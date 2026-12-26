@@ -9,6 +9,8 @@ else
     PY=python3
     OUT=dist/linux
 fi
-
+if [ -f "$HOME/venv/bin/activate" ]; then
+    source "$HOME/venv/bin/activate"
+fi
 $PY -m PyInstaller --noconfirm --onefile --console  --distpath "$OUT" --name MediaDownloaderText main.py
 $PY -m PyInstaller --noconfirm --onefile --windowed --distpath "$OUT" --name MediaDownloader gui.py
