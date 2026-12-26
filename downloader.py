@@ -3,10 +3,20 @@ import subprocess
 import config
 
 
+def run_live(cmd):
+    """Run a command and print its output line by line, so the GUI can show it."""
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, encoding="utf-8", errors="replace") as process:
+        for line in process.stdout:
+            print(line, end="")
+    return process.returncode
+
+
 def fetch_items(url):
     print("\nScanning URL for media items...")
     cmd = [config.YTDLP_PATH] + config.ARGS_FETCH_ITEMS + [url]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True,
+                            text=True, encoding="utf-8", errors="replace")
 
     if result.returncode != 0:
         print("Error scanning URL:")
@@ -91,9 +101,7 @@ def download_items(items, site_name, want_subs, mode, audio_format, is_retry=Fal
 
         cmd.append(target_url)
 
-        result = subprocess.run(cmd)
-
-        if result.returncode != 0:
+        if run_live(cmd) != 0:
             print(f"Failed: {vid_id}")
             entry = f"{site_name}|{vid_id}|{target_url}"
             still_failed.append(entry)

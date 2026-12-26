@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import zipfile
 import config
+from downloader import run_live
 
 FFMPEG_TOOLS = ("ffmpeg", "ffprobe", "ffplay")
 
@@ -17,7 +18,7 @@ def update_ytdlp():
         return
 
     try:
-        subprocess.run([config.YTDLP_PATH, "-U"], check=False)
+        run_live([config.YTDLP_PATH, "-U"])
     except Exception as e:
         print(f"Failed to update yt-dlp: {e}")
 

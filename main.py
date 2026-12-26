@@ -1,6 +1,7 @@
 import os
 import sys
 import config
+from trim_video import handle_trim_video
 from url_parser import parse_source_url
 from downloader import fetch_items, load_failed_items, download_items
 from updater import run_updates
@@ -106,9 +107,10 @@ def main_menu():
         print("1. Download from URL (Video or Playlist)")
         print("2. Retry failed IDs (from failed_ids.txt)")
         print("3. Update yt-dlp & FFmpeg")
-        print("4. Quit / Exit")
+        print("4. Trim video file")
+        print("5. Quit / Exit")
 
-        choice = input("\nSelect an option (1-4): ").strip().lower()
+        choice = input("\nSelect an option (1-5): ").strip().lower()
 
         if choice == "1":
             handle_new_download()
@@ -116,11 +118,13 @@ def main_menu():
             handle_retry_failed()
         elif choice == "3":
             run_updates()
-        elif choice in ("4", "q", "quit", "exit"):
+        elif choice == "4":
+            handle_trim_video()
+        elif choice in ("5", "q", "quit", "exit"):
             print("Exiting downloader. Goodbye!")
             sys.exit(0)
         else:
-            print("Invalid choice. Please enter 1, 2, 3, or 4.")
+            print("Invalid choice. Please enter 1, 2, 3, 4, or 5.")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,13 @@
 import os
 import shutil
+import sys
 
 # ==========================================
 # PATH & CROSS-PLATFORM SETUP
 # ==========================================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# In a PyInstaller .exe, use the folder that holds the .exe
+BASE_DIR = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 IS_WINDOWS = os.name == "nt"
 
 YTDLP_BIN = "yt-dlp.exe" if IS_WINDOWS else "yt-dlp"
@@ -31,6 +34,7 @@ OUTPUT_TEMPLATE = os.path.join(STORAGE_DIR, "%(title)s [%(id)s].%(ext)s")
 
 # Prints "ID|FULL_URL" so the downloader works on YouTube AND other websites
 ARGS_FETCH_ITEMS = [
+    "--encoding", "utf-8",
     "--flat-playlist",
     "--print", "%(id)s|%(webpage_url)s",
     "--remote-components", "ejs:github",
@@ -38,6 +42,8 @@ ARGS_FETCH_ITEMS = [
 
 # Base arguments applied to every download
 ARGS_BASE = [
+    "--encoding", "utf-8",
+    "--newline",
     "-o", OUTPUT_TEMPLATE,
     "--no-playlist",
     "--remote-components", "ejs:github",
