@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import plugin_api as api
+from trim_video import ask_time
 
 TITLE = "Trim"
 
@@ -59,3 +60,18 @@ def build(tab, app):
     ttk.Checkbutton(tab, text="Frame-accurate (slower)", variable=exact).pack()
     app.button(tab, "Trim", trim)
     update()
+
+
+def run_text():
+    path = api.ask_file("video")
+    if not path:
+        return
+    first, last = ask_time("Start time"), ask_time("End time")
+    if last <= first:
+        print("End time must be later than start time.")
+        return
+    args = ["-ss", str(first), "-i", path, "-t", str(last - first)]
+    if api.ask_choice("Frame-accurate cut?", ["n", "y"]) == "n":
+        args += ["-c", "copy"]
+    ext = path.rsplit(".", 1)[-1]
+    api.ffmpeg(args, api.new_name(path, f"_trim_{first}-{last}", ext))

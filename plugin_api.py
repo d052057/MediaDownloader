@@ -3,7 +3,7 @@ import math
 import os
 import re
 import subprocess
-from tkinter import filedialog
+from tkinter import filedialog, messagebox, ttk  # noqa: F401
 
 import config
 from downloader import run_live
@@ -54,3 +54,31 @@ def duration(path):
         raise RuntimeError("Could not read the video length.")
     h, m, s = match.groups()
     return math.ceil(int(h) * 3600 + int(m) * 60 + float(s))
+
+
+# ---------- text mode ----------
+def ask_file(label="file", extensions=MEDIA_EXTENSIONS):
+    """List files in storage and return the chosen path, or None."""
+    files = sorted(f for f in os.listdir(config.STORAGE_DIR)
+                   if f.lower().endswith(extensions))
+    for number, name in enumerate(files, 1):
+        print(f"  {number}. {name}")
+    while True:
+        text = input(f"Choose {label}: number or full path (or 'back'): ").strip().strip('"')
+        if text.lower() == "back":
+            return None
+        if text.isdecimal() and 1 <= int(text) <= len(files):
+            return os.path.join(config.STORAGE_DIR, files[int(text) - 1])
+        if os.path.isfile(text):
+            return text
+        print("No such file.")
+
+
+def ask_choice(label, choices):
+    choices = list(choices)
+    while True:
+        text = input(f"{label} ({'/'.join(choices)}) [{choices[0]}]: ").strip().lower()
+        if not text:
+            return choices[0]
+        if text in choices:
+            return text

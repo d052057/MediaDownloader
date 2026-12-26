@@ -1,7 +1,9 @@
+import glob
+import importlib.util
 import os
 import sys
 import config
-from trim_video import handle_trim_video
+import plugin_api  # noqa: F401  (bundled for the plugins)
 from url_parser import parse_source_url
 from downloader import fetch_items, load_failed_items, download_items
 from updater import run_updates
@@ -98,7 +100,26 @@ def print_status():
     print(f"  [Status] FFmpeg: {ffmpeg_status} | cookies.txt: {cookies_status}")
 
 
+def load_plugins():
+    """Load every plugin that has a run_text() function."""
+    folder = os.path.join(config.BASE_DIR, "plugins")
+    plugins = []
+    for path in sorted(glob.glob(os.path.join(glob.escape(folder), "*.py"))):
+        name = os.path.basename(path)[:-3]
+        try:
+            spec = importlib.util.spec_from_file_location("plugin_" + name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if hasattr(module, "run_text"):
+                plugins.append(module)
+        except Exception as e:
+            print(f"Plugin {name} failed to load: {e}")
+    return plugins
+
+
 def main_menu():
+    os.makedirs(config.STORAGE_DIR, exist_ok=True)
+    plugins = load_plugins()
     while True:
         print("\n===============================")
         print("   Media Downloader Menu")
@@ -107,10 +128,11 @@ def main_menu():
         print("1. Download from URL (Video or Playlist)")
         print("2. Retry failed IDs (from failed_ids.txt)")
         print("3. Update yt-dlp & FFmpeg")
-        print("4. Trim video file")
-        print("5. Quit / Exit")
+        for number, plugin in enumerate(plugins, 4):
+            print(f"{number}. {plugin.TITLE}")
+        print("Q. Quit / Exit")
 
-        choice = input("\nSelect an option (1-5): ").strip().lower()
+        choice = input("\nSelect an option: ").strip().lower()
 
         if choice == "1":
             handle_new_download()
@@ -118,13 +140,16 @@ def main_menu():
             handle_retry_failed()
         elif choice == "3":
             run_updates()
-        elif choice == "4":
-            handle_trim_video()
-        elif choice in ("5", "q", "quit", "exit"):
+        elif choice.isdecimal() and 4 <= int(choice) < 4 + len(plugins):
+            try:
+                plugins[int(choice) - 4].run_text()
+            except Exception as e:
+                print(f"Error: {e}")
+        elif choice in ("q", "quit", "exit"):
             print("Exiting downloader. Goodbye!")
             sys.exit(0)
         else:
-            print("Invalid choice. Please enter 1, 2, 3, 4, or 5.")
+            print("Invalid choice.")
 
 
 if __name__ == "__main__":

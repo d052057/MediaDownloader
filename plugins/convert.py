@@ -34,3 +34,10 @@ def build(tab, app):
     ttk.Combobox(tab, textvariable=target, values=list(FORMATS),
                  state="readonly", width=8).pack()
     app.button(tab, "Convert", convert)
+
+
+def run_text():
+    path = api.ask_file("file", api.MEDIA_EXTENSIONS + api.AUDIO_EXTENSIONS)
+    if path:
+        ext = api.ask_choice("Convert to", FORMATS)
+        api.ffmpeg(["-i", path, *FORMATS[ext]], api.new_name(path, "_converted", ext))

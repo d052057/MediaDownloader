@@ -8,3 +8,8 @@ ytdlp.txt
 failed_ids.txt
 __pycache__
 cookies.txt
+yt-dlp.exe
+ffmpeg.exe
+ffplay.exe
+ffprobe.exe
+*.spec
